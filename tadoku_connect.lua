@@ -12,8 +12,16 @@ function TadokuConnect:get_url()
 	local path = "/api/internal/immersion/"
 	return "https://" .. host .. path
 end
-function TadokuConnect:general_get(request)
+
+function TadokuConnect:general_get(url)
 	local output_sink = {} -- contains data returned by request
+	local request = {
+		url = url,
+		method = "GET",
+		headers = {},
+		sink = ltn12.sink.table(output_sink),
+		-- source = ltn12.source.string(json_payload),
+	}
 	local code, headers, status = socket.skip(1, http.request(request))
 	local result = table.concat(output_sink)
 	return result
@@ -50,6 +58,30 @@ end
 
 function TadokuConnect:get_user_logs(userid) end
 
+function TadokuConnect:get_current_leaderboard()
+	local latest_contest = json.decode(self:get_latest_contest())
+	local leaderboard = self:general_get(self:get_url() .. "contests/" .. latest_contest.id .. "/leaderboard")
+	return leaderboard
+end
+
+function TadokuConnect:get_cur_top_3()
+	local leaderboard = json.decode(self:get_current_leaderboard()).entries
+	local top3 = {}
+	for i = 1, 3 do
+		table.insert(
+			top3,
+			string.format(
+				"rank:%d,score:%s,:userid=%s",
+				leaderboard[i].rank,
+				leaderboard[i].score,
+				leaderboard[i].user_id
+			)
+		)
+	end
+
+	return top3
+end
+
 function TadokuConnect:get_user_latest_score(userid)
 	local latest_contest = json.decode(self.get_latest_contest(self))
 	local output_sink = {} -- contains data returned by request
@@ -69,6 +101,4 @@ function TadokuConnect:get_user_latest_score(userid)
 	return result
 end
 
-print(TadokuConnect:get_latest_contest())
-print("my logs")
-print(TadokuConnect:get_user_latest_score("f9bccceb-4e3a-4349-b164-9e5750f13b6c"))
+return TadokuConnect
